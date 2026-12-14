@@ -25,6 +25,7 @@ import { MailboxView, type MailViewFolder } from './components/MailboxView';
 import { MonitoringView } from './components/MonitoringView';
 import { ProtocolsView } from './components/ProtocolsView';
 import { TlsFirewallView } from './components/TlsFirewallView';
+import { mailApi } from './services/mailApi';
 import type { DomainConfig, PlatformState, StepStatus } from './types/mail';
 
 type AdminSection =
@@ -70,9 +71,7 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/state');
-      if (!res.ok) throw new Error(`Server returned ${res.status}`);
-      const data = (await res.json()) as PlatformState;
+      const data = await mailApi.getState();
       setState(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to connect to mail platform server');
@@ -86,24 +85,12 @@ export default function App() {
   }, [loadState]);
 
   const handleSaveConfig = async (patch: Partial<DomainConfig>) => {
-    const res = await fetch('/api/config', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to save configuration');
+    const data = await mailApi.updateConfig(patch);
     setState(data);
   };
 
   const handleRegenerateDkim = async (selector: string) => {
-    const res = await fetch('/api/dkim/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ selector }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to regenerate DKIM keys');
+    const data = await mailApi.regenerateDkim(selector);
     setState(data);
   };
 
@@ -113,13 +100,7 @@ export default function App() {
     subject: string;
     body: string;
   }) => {
-    const res = await fetch('/api/messages/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to send email');
+    const data = await mailApi.sendEmail(payload);
     setState(data);
   };
 
@@ -131,30 +112,18 @@ export default function App() {
     spfStatus: 'pass' | 'softfail' | 'fail';
     dkimSigned: boolean;
   }) => {
-    const res = await fetch('/api/messages/simulate-inbound', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to simulate inbound email');
+    const data = await mailApi.simulateInbound(payload);
     setState(data);
   };
 
   const handleMarkRead = async (id: string) => {
-    const res = await fetch(`/api/messages/${id}/read`, { method: 'PATCH' });
-    if (res.ok) {
-      const data = await res.json();
-      setState(data);
-    }
+    const data = await mailApi.markRead(id);
+    setState(data);
   };
 
   const handleDeleteMessage = async (id: string) => {
-    const res = await fetch(`/api/messages/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      const data = await res.json();
-      setState(data);
-    }
+    const data = await mailApi.deleteMessage(id);
+    setState(data);
   };
 
   const handleCreateMailbox = async (payload: {
@@ -163,49 +132,29 @@ export default function App() {
     role: string;
     quotaMb: number;
   }) => {
-    const res = await fetch('/api/mailboxes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to create mailbox');
+    const data = await mailApi.createMailbox(payload);
     setState(data);
   };
 
   const handleToggleMailbox = async (id: string, enabled: boolean) => {
-    const res = await fetch(`/api/mailboxes/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setState(data);
-    }
+    const data = await mailApi.toggleMailbox(id, enabled);
+    setState(data);
   };
 
   const handleDeleteMailbox = async (id: string) => {
-    const res = await fetch(`/api/mailboxes/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      const data = await res.json();
-      setState(data);
-    }
+    const data = await mailApi.deleteMailbox(id);
+    setState(data);
   };
 
   const handleUpdateStepStatus = async (stepId: string, status: StepStatus) => {
-    const res = await fetch(`/api/deployment/${stepId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to update deployment step');
+    const data = await mailApi.updateDeploymentStep(stepId, status);
     setState(data);
   };
 
   const handleDownloadBundle = () => {
-    window.location.href = '/api/bundle';
+    if (state) {
+      mailApi.downloadBundle(state);
+    }
   };
 
   const unreadInboxCount = useMemo(() => {

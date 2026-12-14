@@ -6,6 +6,7 @@ import {
   generateDnsRecords,
   generateOpenDkimConfig,
 } from '../utils/configGenerators';
+import { mailApi } from '../services/mailApi';
 import { CodeBlock } from './CodeBlock';
 
 interface DnsSecurityViewProps {
@@ -98,16 +99,7 @@ export function DnsSecurityView({
     setCheckingDns(true);
     setDnsError(null);
     try {
-      const res = await fetch('/api/dns/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          domain: lookupDomain.trim(),
-          selector: lookupSelector.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'DNS lookup failed');
+      const data = await mailApi.verifyDns(lookupDomain.trim(), lookupSelector.trim());
       setDnsResult(data);
     } catch (err) {
       setDnsError(err instanceof Error ? err.message : 'Unable to resolve DNS records');

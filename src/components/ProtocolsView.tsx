@@ -6,6 +6,7 @@ import {
   generatePostfixMainCf,
   generatePostfixMasterCf,
 } from '../utils/configGenerators';
+import { mailApi } from '../services/mailApi';
 import { CodeBlock } from './CodeBlock';
 
 interface ProtocolsViewProps {
@@ -69,13 +70,7 @@ export function ProtocolsView({ config, mailboxes, onSaveConfig }: ProtocolsView
     setProbing(true);
     setProbeError(null);
     try {
-      const res = await fetch('/api/network/probe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ host: probeHost.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Probe failed');
+      const data = await mailApi.probePorts(probeHost.trim());
       setProbeResults(data.results);
       setProbeCheckedAt(data.checkedAt);
     } catch (err) {
